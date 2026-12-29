@@ -164,14 +164,19 @@ window.addEventListener('resize',positionStage);
 function zoomCenter(factor){let r=$('viewport').getBoundingClientRect();zoomAt(zoom*factor,r.left+r.width/2,r.top+r.height/2)}
 $('minus').onclick=()=>zoomCenter(1/1.3);$('plus').onclick=()=>zoomCenter(1.3);$('reset').onclick=()=>setZoom(1);
 
-let objectUrl=null;
-function clearPlayer(){if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}$('player').replaceChildren()}
+let objectUrl=null,loadGeneration=0;
+function clearPlayer(){loadGeneration++;if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null}$('player').replaceChildren()}
 function youtubeId(s){try{let u=new URL(s),h=u.hostname.toLowerCase();if(h==='youtu.be')return u.pathname.slice(1).split('/')[0];if(['youtube.com','www.youtube.com','m.youtube.com'].includes(h))return u.searchParams.get('v')||u.pathname.split('/').pop()}catch{}return null}
 function view(id){
  let r=records.find(x=>x.id===id);if(!r)return;selected=id;clearPlayer();$('viewTitle').textContent=r.name;$('viewType').textContent=r.map+' · '+(r.type==='slow'?'Slow Orb':'Barrier Orb');
  previewPosition(null);
  let yt=youtubeId(r.url);if(yt&&/^[a-zA-Z0-9_-]{11}$/.test(yt)){let f=document.createElement('iframe');f.className='video';f.src='https://www.youtube-nocookie.com/embed/'+yt;f.allowFullscreen=true;f.title=r.name;$('player').append(f)}
- else if(r.video||r.url){let v=document.createElement('video');v.className='video';v.controls=true;v.playsInline=true;v.src=r.video||r.url;$('player').append(v);
+ else if(r.videoParts||r.video||r.url){let v=document.createElement('video');v.className='video';v.controls=true;v.playsInline=true;if(r.videoParts){
+  let token=loadGeneration;
+  Promise.all(r.videoParts.map(p=>fetch(p).then(res=>{if(!res.ok)throw Error('Clip introuvable');return res.blob()})))
+   .then(parts=>{if(token!==loadGeneration)return;objectUrl=URL.createObjectURL(new Blob(parts,{type:r.videoMime||'video/mp4'}));v.src=objectUrl})
+   .catch(()=>{if(token===loadGeneration)$('player').append(document.createTextNode('Impossible de charger ce clip.'))});
+ }else v.src=r.video||r.url;$('player').append(v);
  if(r.url){let a=document.createElement('a');a.href=r.url;a.target='_blank';a.rel='noopener';a.textContent='Ouvrir le lien vidéo';$('player').append(a)}}
  else $('player').textContent='Aucune vidéo disponible.';
  $('viewDialog').showModal()
